@@ -6,6 +6,11 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // Allow Cloudflare quick tunnels (and similar) to load /_next assets in dev
+  allowedDevOrigins: [
+    "*.trycloudflare.com",
+    "dimensional-verbal-spending-suspected.trycloudflare.com",
+  ],
   // Security headers for all pages
   async headers() {
     return [
