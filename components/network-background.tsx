@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 
 interface Node {
   x: number
@@ -12,133 +12,167 @@ interface Node {
   pulsePhase: number
 }
 
+function shouldUseLightweightMode() {
+  if (typeof window === "undefined") return true
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  const isNarrow = window.matchMedia("(max-width: 767px)").matches
+  const saveData =
+    "connection" in navigator &&
+    Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData)
+  return reducedMotion || isNarrow || saveData
+}
+
 export function NetworkBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const animationRef = useRef<number>()
+  const animationRef = useRef<number>(0)
   const nodesRef = useRef<Node[]>([])
+  const [lightweight, setLightweight] = useState(true)
 
   useEffect(() => {
+    const updateMode = () => setLightweight(shouldUseLightweightMode())
+    updateMode()
+
+    const narrowQuery = window.matchMedia("(max-width: 767px)")
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)")
+    narrowQuery.addEventListener("change", updateMode)
+    motionQuery.addEventListener("change", updateMode)
+    return () => {
+      narrowQuery.removeEventListener("change", updateMode)
+      motionQuery.removeEventListener("change", updateMode)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (lightweight) return
+
     const canvas = canvasRef.current
     if (!canvas) return
 
-    const ctx = canvas.getContext("2d")
+    const ctx = canvas.getContext("2d", { alpha: true })
     if (!ctx) return
 
+    let running = true
+    let lastFrame = 0
+    const targetFps = 30
+    const frameInterval = 1000 / targetFps
+
     const resizeCanvas = () => {
-      canvas.width = window.innerWidth
-      canvas.height = window.innerHeight
-      
-      // Reinitialize nodes on resize
-      const nodeCount = Math.min(100, Math.floor((window.innerWidth * window.innerHeight) / 12000))
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      const width = window.innerWidth
+      const height = window.innerHeight
+      canvas.width = Math.floor(width * dpr)
+      canvas.height = Math.floor(height * dpr)
+      canvas.style.width = `${width}px`
+      canvas.style.height = `${height}px`
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+
+      const nodeCount = Math.min(36, Math.floor((width * height) / 28000))
       nodesRef.current = Array.from({ length: nodeCount }, () => ({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
-        vx: (Math.random() - 0.5) * 0.8,
-        vy: (Math.random() - 0.5) * 0.8,
-        radius: Math.random() * 2 + 1.5,
-        opacity: Math.random() * 0.6 + 0.3,
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: (Math.random() - 0.5) * 0.45,
+        radius: Math.random() * 1.5 + 1,
+        opacity: Math.random() * 0.45 + 0.25,
         pulsePhase: Math.random() * Math.PI * 2,
       }))
     }
 
     resizeCanvas()
-    window.addEventListener("resize", resizeCanvas)
+    window.addEventListener("resize", resizeCanvas, { passive: true })
 
-    const connectionDistance = 180
+    const connectionDistance = 140
     const goldColor = { r: 200, g: 169, b: 107 }
 
-    const animate = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
+    const animate = (timestamp: number) => {
+      if (!running) return
+      animationRef.current = requestAnimationFrame(animate)
+
+      if (document.visibilityState === "hidden") return
+      if (timestamp - lastFrame < frameInterval) return
+      lastFrame = timestamp
+
+      const width = window.innerWidth
+      const height = window.innerHeight
+      ctx.clearRect(0, 0, width, height)
 
       const nodes = nodesRef.current
-      const time = Date.now() / 1000
+      const time = timestamp / 1000
 
-      // Update and draw nodes
-      nodes.forEach((node) => {
-        // Update position
+      for (let i = 0; i < nodes.length; i++) {
+        const node = nodes[i]
         node.x += node.vx
         node.y += node.vy
 
-        // Bounce off edges with padding
-        if (node.x < 0 || node.x > canvas.width) node.vx *= -1
-        if (node.y < 0 || node.y > canvas.height) node.vy *= -1
+        if (node.x < 0 || node.x > width) node.vx *= -1
+        if (node.y < 0 || node.y > height) node.vy *= -1
+        node.x = Math.max(0, Math.min(width, node.x))
+        node.y = Math.max(0, Math.min(height, node.y))
 
-        // Keep in bounds
-        node.x = Math.max(0, Math.min(canvas.width, node.x))
-        node.y = Math.max(0, Math.min(canvas.height, node.y))
-
-        // Pulsing effect
-        const pulse = Math.sin(time * 2 + node.pulsePhase) * 0.3 + 0.7
+        const pulse = Math.sin(time * 1.5 + node.pulsePhase) * 0.25 + 0.75
         const currentOpacity = node.opacity * pulse
 
-        // Draw node glow
-        const gradient = ctx.createRadialGradient(
-          node.x, node.y, 0,
-          node.x, node.y, node.radius * 3
-        )
-        gradient.addColorStop(0, `rgba(${goldColor.r}, ${goldColor.g}, ${goldColor.b}, ${currentOpacity * 0.5})`)
-        gradient.addColorStop(1, `rgba(${goldColor.r}, ${goldColor.g}, ${goldColor.b}, 0)`)
-        
-        ctx.beginPath()
-        ctx.arc(node.x, node.y, node.radius * 3, 0, Math.PI * 2)
-        ctx.fillStyle = gradient
-        ctx.fill()
-
-        // Draw node core
         ctx.beginPath()
         ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2)
         ctx.fillStyle = `rgba(${goldColor.r}, ${goldColor.g}, ${goldColor.b}, ${currentOpacity})`
         ctx.fill()
-      })
+      }
 
-      // Draw connections
       ctx.lineCap = "round"
+      ctx.lineWidth = 1
       for (let i = 0; i < nodes.length; i++) {
         for (let j = i + 1; j < nodes.length; j++) {
           const dx = nodes[i].x - nodes[j].x
           const dy = nodes[i].y - nodes[j].y
           const distance = Math.sqrt(dx * dx + dy * dy)
+          if (distance >= connectionDistance) continue
 
-          if (distance < connectionDistance) {
-            const opacity = Math.pow(1 - distance / connectionDistance, 2) * 0.4
-            
-            // Create gradient line
-            const gradient = ctx.createLinearGradient(
-              nodes[i].x, nodes[i].y,
-              nodes[j].x, nodes[j].y
-            )
-            gradient.addColorStop(0, `rgba(${goldColor.r}, ${goldColor.g}, ${goldColor.b}, ${opacity * nodes[i].opacity})`)
-            gradient.addColorStop(0.5, `rgba(${goldColor.r}, ${goldColor.g}, ${goldColor.b}, ${opacity * 0.8})`)
-            gradient.addColorStop(1, `rgba(${goldColor.r}, ${goldColor.g}, ${goldColor.b}, ${opacity * nodes[j].opacity})`)
-            
-            ctx.beginPath()
-            ctx.moveTo(nodes[i].x, nodes[i].y)
-            ctx.lineTo(nodes[j].x, nodes[j].y)
-            ctx.strokeStyle = gradient
-            ctx.lineWidth = 1
-            ctx.stroke()
-          }
+          const opacity = (1 - distance / connectionDistance) * 0.28
+          ctx.beginPath()
+          ctx.moveTo(nodes[i].x, nodes[i].y)
+          ctx.lineTo(nodes[j].x, nodes[j].y)
+          ctx.strokeStyle = `rgba(${goldColor.r}, ${goldColor.g}, ${goldColor.b}, ${opacity})`
+          ctx.stroke()
         }
       }
-
-      animationRef.current = requestAnimationFrame(animate)
     }
 
-    animate()
+    animationRef.current = requestAnimationFrame(animate)
 
-    return () => {
-      window.removeEventListener("resize", resizeCanvas)
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current)
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && running) {
+        lastFrame = 0
+        animationRef.current = requestAnimationFrame(animate)
       }
     }
-  }, [])
+    document.addEventListener("visibilitychange", onVisibility)
+
+    return () => {
+      running = false
+      window.removeEventListener("resize", resizeCanvas)
+      document.removeEventListener("visibilitychange", onVisibility)
+      cancelAnimationFrame(animationRef.current)
+    }
+  }, [lightweight])
+
+  if (lightweight) {
+    return (
+      <div
+        className="fixed inset-0 pointer-events-none z-0"
+        aria-hidden="true"
+        style={{
+          background:
+            "radial-gradient(ellipse at 20% 20%, rgba(200,169,107,0.08), transparent 45%), radial-gradient(ellipse at 80% 70%, rgba(200,169,107,0.05), transparent 40%), #050505",
+        }}
+      />
+    )
+  }
 
   return (
     <canvas
       ref={canvasRef}
       className="fixed inset-0 pointer-events-none z-0"
-      style={{ opacity: 0.7 }}
+      style={{ opacity: 0.55 }}
       aria-hidden="true"
     />
   )
