@@ -80,9 +80,13 @@ export function SaasDashboard() {
     return () => cancelAnimationFrame(rafId)
   }, [isVisible])
 
-  // Smooth chart updates
+  // Smooth chart updates (slower on mobile to cut re-renders)
   useEffect(() => {
     if (!isVisible) return
+
+    const isMobile = window.matchMedia("(max-width: 767px)").matches
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (reducedMotion) return
 
     const interval = setInterval(() => {
       setChartData(prev => {
@@ -92,14 +96,18 @@ export function SaasDashboard() {
         newData.push(Math.max(25, Math.min(100, lastVal + change)))
         return newData
       })
-    }, 1200)
+    }, isMobile ? 2800 : 1200)
 
     return () => clearInterval(interval)
   }, [isVisible])
 
-  // Smooth metric fluctuations
+  // Smooth metric fluctuations (disabled on mobile)
   useEffect(() => {
     if (!isVisible) return
+
+    const isMobile = window.matchMedia("(max-width: 767px)").matches
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (isMobile || reducedMotion) return
 
     const interval = setInterval(() => {
       setMetrics(prev => prev.map(m => ({

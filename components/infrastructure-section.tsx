@@ -74,7 +74,7 @@ export function InfrastructureSection() {
         </motion.div>
 
         {/* Infrastructure map */}
-        <div className="relative max-w-5xl mx-auto aspect-[16/10] rounded-2xl border border-primary/20 bg-card/30 backdrop-blur-sm overflow-hidden">
+        <div className="relative max-w-5xl mx-auto aspect-[16/10] rounded-2xl border border-primary/20 bg-card/50 md:bg-card/30 md:backdrop-blur-sm overflow-hidden">
           {/* Connection lines */}
           <svg className="absolute inset-0 w-full h-full">
             {connections.map((conn, index) => {
@@ -105,33 +105,36 @@ export function InfrastructureSection() {
             </defs>
           </svg>
 
-          {/* Animated pulse on lines */}
-          {connections.map((conn, index) => {
-            const from = nodes.find(n => n.id === conn[0])!
-            const to = nodes.find(n => n.id === conn[1])!
-            return (
-              <motion.div
-                key={`pulse-${index}`}
-                className="absolute w-2 h-2 bg-primary rounded-full shadow-lg shadow-primary/50"
-                initial={{ 
-                  left: `${from.x}%`, 
-                  top: `${from.y}%`,
-                  opacity: 0 
-                }}
-                animate={{ 
-                  left: [`${from.x}%`, `${to.x}%`],
-                  top: [`${from.y}%`, `${to.y}%`],
-                  opacity: [0, 1, 1, 0]
-                }}
-                transition={{ 
-                  duration: 2,
-                  delay: index * 0.3,
-                  repeat: Infinity,
-                  repeatDelay: 3
-                }}
-              />
-            )
-          })}
+          {/* Animated pulse on lines — desktop only */}
+          <div className="hidden md:block motion-reduce:hidden">
+            {connections.map((conn, index) => {
+              const from = nodes.find(n => n.id === conn[0])!
+              const to = nodes.find(n => n.id === conn[1])!
+              return (
+                <motion.div
+                  key={`pulse-${index}`}
+                  className="absolute w-2 h-2 bg-primary rounded-full shadow-lg shadow-primary/50"
+                  initial={{ 
+                    left: `${from.x}%`, 
+                    top: `${from.y}%`,
+                    opacity: 0 
+                  }}
+                  whileInView={{ 
+                    left: [`${from.x}%`, `${to.x}%`],
+                    top: [`${from.y}%`, `${to.y}%`],
+                    opacity: [0, 1, 1, 0]
+                  }}
+                  viewport={{ once: false, amount: 0.3 }}
+                  transition={{ 
+                    duration: 2,
+                    delay: index * 0.3,
+                    repeat: Infinity,
+                    repeatDelay: 3
+                  }}
+                />
+              )
+            })}
+          </div>
 
           {/* Nodes */}
           {nodes.map((node, index) => (

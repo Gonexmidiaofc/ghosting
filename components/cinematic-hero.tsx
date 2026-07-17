@@ -51,14 +51,13 @@ export function CinematicHero() {
         />
       </div>
 
-      {/* Floating particles - fixed positions to avoid hydration mismatch */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+      {/* Floating particles — desktop only (infinite Framer loops thrash mobile GPUs) */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none hidden md:block motion-safe:block">
         {[
-          { left: 10, top: 20 }, { left: 25, top: 60 }, { left: 40, top: 15 },
-          { left: 55, top: 75 }, { left: 70, top: 30 }, { left: 85, top: 55 },
-          { left: 15, top: 85 }, { left: 35, top: 45 }, { left: 60, top: 90 },
-          { left: 80, top: 10 }, { left: 5, top: 50 }, { left: 95, top: 40 },
-          { left: 30, top: 70 }, { left: 50, top: 25 }, { left: 75, top: 65 },
+          { left: 10, top: 20 }, { left: 40, top: 15 },
+          { left: 70, top: 30 }, { left: 85, top: 55 },
+          { left: 15, top: 85 }, { left: 60, top: 90 },
+          { left: 5, top: 50 }, { left: 50, top: 25 },
         ].map((pos, i) => (
           <motion.div
             key={i}
@@ -68,22 +67,22 @@ export function CinematicHero() {
               top: `${pos.top}%`,
             }}
             animate={{
-              y: [-20, 20, -20],
-              x: [-10, 10, -10],
-              opacity: [0.2, 0.6, 0.2],
+              y: [-16, 16, -16],
+              opacity: [0.2, 0.55, 0.2],
             }}
             transition={{
-              duration: 5 + (i % 4),
+              duration: 6 + (i % 3),
               repeat: Infinity,
-              delay: i * 0.2,
+              delay: i * 0.25,
+              ease: "easeInOut",
             }}
           />
         ))}
       </div>
 
-      {/* Glow effects */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl" />
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl" />
+      {/* Glow effects — lighter on mobile */}
+      <div className="absolute top-1/4 left-1/4 w-64 h-64 md:w-96 md:h-96 bg-primary/5 rounded-full blur-2xl md:blur-3xl" />
+      <div className="absolute bottom-1/4 right-1/4 hidden md:block w-96 h-96 bg-primary/5 rounded-full blur-3xl" />
 
       <div className="container mx-auto px-4 relative z-10">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
@@ -172,7 +171,7 @@ export function CinematicHero() {
                 transition={{ duration: 0.6 }}
                 className="absolute inset-0 z-10"
               >
-                <div className="h-full rounded-xl border border-primary/20 bg-card/80 backdrop-blur-xl overflow-hidden shadow-2xl shadow-primary/10">
+                <div className="h-full rounded-xl border border-primary/20 bg-card/90 md:bg-card/80 md:backdrop-blur-xl overflow-hidden shadow-2xl shadow-primary/10">
                   {/* Terminal header */}
                   <div className="flex items-center gap-2 px-4 py-3 border-b border-border bg-secondary/50">
                     <div className="flex gap-2">
@@ -250,6 +249,8 @@ export function CinematicHero() {
                       src="/ghost-mascot.jpg"
                       alt="GHOSTING.ADS"
                       fill
+                      sizes="(max-width: 768px) 288px, 320px"
+                      priority
                       className="object-cover"
                     />
                   </div>
